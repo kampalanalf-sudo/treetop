@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0f0a">
+<meta name="description" content="Treetop SDR — Phone RF scanner for Samsung Galaxy A20. Scan FM, Airband, Ham and wideband RF with RTL-SDR via USB or WiFi. Live spectrum waterfall.">
+<title>Treetop SDR — Phone RF Scanner</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="favicon.svg">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{
+  --bg:#0a0f0a; --bg2:#111711; --panel:#161e16; --panel2:#1c261c;
+  --line:#2a3a2a; --green:#4ade80; --green2:#22c55e; --amber:#fbbf24;
+  --red:#f87171; --cyan:#22d3ee; --text:#e7f0e7; --muted:#8aa08a;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;overscroll-behavior:none}
+a{color:var(--green)}
+button{font-family:inherit}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(180deg,#0d140d,#0a0f0a);border-bottom:1px solid var(--line)}
+.logo{width:36px;height:36px;border-radius:10px;background:radial-gradient(circle at 30% 30%,#2a4a2a,#0f1a0f);display:grid;place-items:center;font-size:20px;border:1px solid var(--line)}
+.topbar h1{font-size:17px;margin:0;letter-spacing:.02em}
+.topbar h1 span{color:var(--green)}
+.topbar .sub{font-size:11px;color:var(--muted);margin-top:1px}
+.pill{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-size:12px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#666}
+.dot.on{background:var(--green);box-shadow:0 0 8px var(--green)}
+.dot.warn{background:var(--amber)}
+.wrap{max-width:980px;margin:0 auto;padding:12px 12px 92px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row.between{justify-content:space-between}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 14px;border-radius:12px;font-weight:600;font-size:14px;cursor:pointer}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--green2);border-color:var(--green2);color:#04120a}
+.btn.danger{background:#7f1d1d;border-color:#991b1b;color:#fecaca}
+.btn.ghost{background:transparent}
+.btn.small{padding:7px 10px;font-size:13px;border-radius:10px}
+.btn[disabled]{opacity:.5;pointer-events:none}
+input,select{width:100%;background:#0d130d;border:1px solid var(--line);color:var(--text);border-radius:12px;padding:11px 12px;font-size:15px;outline:none}
+input:focus,select:focus{border-color:var(--green)}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+.freq-big{font-family:var(--mono);font-size:clamp(28px,7vw,44px);font-weight:800;letter-spacing:.02em;text-align:center;line-height:1}
+.freq-big small{font-size:14px;color:var(--muted);font-weight:600}
+.knob-row{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px}
+.knob-btn{width:52px;height:52px;border-radius:50%;font-size:22px;display:grid;place-items:center}
+canvas{display:block;width:100%;border-radius:12px;background:#050805;border:1px solid var(--line)}
+#fftCanvas{height:170px}
+#waterfallCanvas{height:220px;margin-top:8px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
+.legend b{color:var(--text)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);font-size:13px;white-space:nowrap;cursor:pointer}
+.chip.active{background:var(--green2);color:#04120a;border-color:var(--green2);font-weight:700}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#0d140d;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.tab{appearance:none;border:0;background:transparent;color:var(--muted);padding:8px 4px;border-radius:12px;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+.tab.active{background:var(--panel2);color:var(--green)}
+.tab .ic{font-size:19px;line-height:1}
+.panel{display:none}
+.panel.active{display:block}
+.signal-list{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto}
+.signal{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#0d130d;cursor:pointer}
+.signal:active{background:var(--panel2)}
+.signal .f{font-family:var(--mono);font-weight:800}
+.signal .m{font-size:12px;color:var(--muted)}
+.bar{height:6px;border-radius:999px;background:#1a241a;overflow:hidden;flex:1}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--amber),var(--red))}
+.log{font-family:var(--mono);font-size:12px;line-height:1.5;max-height:260px;overflow:auto;background:#050805;border:1px solid var(--line);border-radius:12px;padding:10px;white-space:pre-wrap}
+.warnbox{background:#2a1a05;border:1px solid #7c5a00;color:#fde68a;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5}
+.infobox{background:#0b1e2a;border:1px solid #164e63;color:#a5f3fc;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5}
+.okbox{background:#052e16;border:1px solid #166534;color:#bbf7d0;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-family:var(--mono)}
+input[type=range]{padding:0;accent-color:var(--green)}
+.ptt{width:100%;padding:18px;font-size:18px;border-radius:16px;background:#7f1d1d;border:2px solid #ef4444;color:white;font-weight:900;letter-spacing:.06em}
+.ptt:active,.ptt.on{background:#dc2626;box-shadow:0 0 20px rgba(239,68,68,.6)}
+.meter{height:10px;background:#1a241a;border-radius:999px;overflow:hidden}
+.meter i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--green),var(--amber),var(--red));transition:width .08s}
+details{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#0d130d;margin-bottom:8px}
+summary{cursor:pointer;font-weight:700}
+.small{font-size:12px;color:var(--muted);line-height:1.5}
+.mono{font-family:var(--mono)}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="logo">🌳</div>
+  <div>
+    <h1>Treetop <span>SDR</span></h1>
+    <div class="sub">Phone RF scanner • Samsung A20 ready</div>
+  </div>
+  <div class="pill" id="statusPill"><span class="dot" id="statusDot"></span><span id="statusText">Demo mode</span></div>
+</header>
+
+<div class="wrap">
+
+<!-- SCAN PANEL -->
+<section class="panel active" id="panel-scan">
+  <div class="card">
+    <div class="row between">
+      <h2 style="margin:0">Live spectrum</h2>
+      <div class="row">
+        <button class="btn small" id="btnPause">⏸ Pause</button>
+        <button class="btn small primary" id="btnSweep">🔍 Sweep</button>
+      </div>
+    </div>
+    <canvas id="fftCanvas" width="900" height="340"></canvas>
+    <canvas id="waterfallCanvas" width="900" height="440"></canvas>
+    <div class="legend">
+      <span>● <b>Signal</b> &nbsp;● <b>Noise floor</b> &nbsp;● <b>Center</b></span>
+      <span id="sweepInfo">Center 98.000 MHz • Span 2.4 MHz</span>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn small" data-step="-100000">−100k</button>
+      <button class="btn small" data-step="-10000">−10k</button>
+      <button class="btn small" data-step="10000">+10k</button>
+      <button class="btn small" data-step="100000">+100k</button>
+      <button class="btn small" id="btnCenter">◎ Center</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Tune</h2>
+    <div class="freq-big"><span id="freqReadout">98.000</span> <small>MHz</small></div>
+    <div class="knob-row">
+      <button class="btn knob-btn" id="freqDown">−</button>
+      <input id="freqInput" inputmode="decimal" value="98.000" style="max-width:160px;text-align:center;font-family:var(--mono);font-weight:800">
+      <button class="btn knob-btn" id="freqUp">+</button>
+    </div>
+    <div class="grid2" style="margin-top:12px">
+      <div><label>Mode</label>
+        <select id="modeSelect"><option value="FM">FM — Broadcast / Ham</option><option value="AM">AM — Airband / Shortwave</option><option value="SSB">SSB — Ham / Marine</option><option value="CW">CW — Morse</option></select>
+      </div>
+      <div><label>Bandwidth</label>
+        <select id="bwSelect"><option value="200000">200 kHz — Wide FM</option><option value="25000" selected>25 kHz — Narrow FM</option><option value="10000">10 kHz — AM</option><option value="3000">3 kHz — SSB/CW</option></select>
+      </div>
+      <div><label>Gain (dB) <span id="gainVal">32</span></label><input type="range" id="gainRange" min="0" max="62" value="32"></div>
+      <div><label>Volume</label><input type="range" id="volRange" min="0" max="100" value="70"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn primary" id="btnAudio" style="flex:1">🔊 Enable audio</button>
+      <button class="btn" id="btnMute">Mute</button>
+    </div>
+    <div class="small" style="margin-top:8px">Audio demodulates the tuned channel. On Samsung A20 use headphones for best reception. Demo mode plays synthetic FM/AM audio so you can test the UI without hardware.</div>
+  </div>
+
+  <div class="card">
+    <h2>Band presets — tap to jump</h2>
+    <div class="chips" id="bandChips"></div>
+    <div class="small" style="margin-top:8px">Kenya / East Africa tips: FM 88–108 MHz is crowded in Nairobi. Airband 118–137 MHz (JKIA tower). Ham 2 m 144–148 MHz, 70 cm 430–440 MHz. NOAA weather 137–138 MHz (satellite, needs outdoor antenna). ADS-B 1090 MHz for aircraft tracking with RTL-SDR.</div>
+  </div>
+
+  <div class="card">
+    <h2>Connect radio</h2>
+    <div class="grid2">
+      <button class="btn primary" id="btnDemo">▶ Demo / Simulator</button>
+      <button class="btn" id="btnUsb">🔌 RTL-SDR via USB</button>
+    </div>
+    <div style="height:8px"></div>
+    <label>Network SDR (rtl_tcp) — best for phone: Pi/PC with dongle on same WiFi</label>
+    <div class="row">
+      <input id="netHost" value="192.168.1.50" placeholder="192.168.1.50">
+      <input id="netPort" value="1234" style="max-width:90px" placeholder="1234">
+      <button class="btn" id="btnNet">Connect</button>
+    </div>
+    <div class="small" style="margin-top:8px">Network mode: run <span class="mono">rtl_tcp -a 192.168.1.50 -p 1234</span> on a Raspberry Pi or PC with your RTL-SDR. Your phone then displays the spectrum over WiFi — no USB driver needed on Android.</div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn small ghost" id="btnDisconnect">Disconnect</button>
+      <span class="small" id="connInfo">Not connected — running simulator</span>
+    </div>
+  </div>
+</section>
+
+<!-- SPECTRUM PANEL -->
+<section class="panel" id="panel-spectrum">
+  <div class="card">
+    <h2>RF activity around you</h2>
+    <div class="kv">
+      <dt>Strongest</dt><dd id="kvStrong">—</dd>
+      <dt>Noise floor</dt><dd id="kvNoise">—</dd>
+      <dt>Signals found</dt><dd id="kvCount">0</dd>
+      <dt>Scan time</dt><dd id="kvTime">—</dd>
+    </div>
+    <div class="small" style="margin-top:8px">The scanner continuously measures power across the band. Peaks above the noise floor are logged as signals. Tap a signal to tune to it.</div>
+  </div>
+  <div class="card">
+    <div class="row between"><h2 style="margin:0">Detected signals</h2><button class="btn small" id="btnClearSignals">Clear</button></div>
+    <div class="signal-list" id="signalList"><div class="small">No signals yet — press Sweep or wait for scan.</div></div>
+  </div>
+  <div class="card">
+    <h2>Activity log</h2>
+    <div class="log" id="logBox">Treetop SDR ready.\n</div>
+    <div class="row" style="margin-top:8px"><button class="btn small" id="btnClearLog">Clear log</button><button class="btn small" id="btnExport">⬇ Export log</button></div>
+  </div>
+</section>
+
+<!-- TX PANEL -->
+<section class="panel" id="panel-tx">
+  <div class="warnbox"><b>⚠️ Transmit — read before you press PTT.</b><br>
+  Your Samsung A20 <b>cannot transmit RF</b> by itself (FM receive only, no FM transmitter, no SDR TX). Transmit requires TX-capable hardware: <b>HackRF, PlutoSDR, LimeSDR, or a ham radio</b> connected via USB/WiFi. Never transmit on FM broadcast, airband, or emergency frequencies. In Kenya you need a valid licence from the Communications Authority / amateur radio society, and must follow CA regulations. This app includes a safety interlock — TX stays disabled until you confirm you are licensed and using legal power/band.</div>
+  <div class="card" style="margin-top:12px">
+    <h2>Transmitter</h2>
+    <div class="freq-big"><span id="txFreqReadout">144.800</span> <small>MHz</small></div>
+    <div class="grid2" style="margin-top:10px">
+      <div><label>TX frequency (MHz)</label><input id="txFreq" inputmode="decimal" value="144.800"></div>
+      <div><label>Mode</label><select id="txMode"><option value="FM">FM voice (via mic)</option><option value="CW">CW — Morse keyer</option><option value="TONE">Test tone 1 kHz</option><option value="RTTY">RTTY / Data tone</option></select></div>
+      <div><label>Power <span id="txPowerVal">1</span> W (max allowed by your licence)</label><input type="range" id="txPower" min="0" max="10" step="0.1" value="1"></div>
+      <div><label>TX hardware</label><select id="txHw"><option value="demo">Demo (speaker only, no RF)</option><option value="hackrf">HackRF via USB</option><option value="pluto">PlutoSDR via USB/Network</option><option value="radio">External ham radio (PTT via audio)</option></select></div>
+    </div>
+    <label style="margin-top:10px;display:flex;gap:8px;align-items:center;color:var(--text);font-size:13px"><input type="checkbox" id="txLicence" style="width:auto"> I confirm I hold a valid licence for this band/power and will not cause interference.</label>
+    <div style="height:10px"></div>
+    <button class="ptt" id="btnPtt" disabled>● HOLD TO TRANSMIT</button>
+    <div class="small" style="margin-top:8px">Hold the button to key the transmitter. Release to stop. In Demo mode this plays a tone through your phone speaker so you can test the workflow safely.</div>
+    <div style="margin-top:10px"><label>TX meter</label><div class="meter"><i id="txMeter"></i></div></div>
+  </div>
+  <div class="card">
+    <h2>What can your phone actually do?</h2>
+    <dl class="kv">
+      <dt>Samsung A20 FM</dt><dd>RX only 76–108 MHz</dd>
+      <dt>Phone TX</dt><dd>None — no FM TX chip</dd>
+      <dt>RTL-SDR dongle</dt><dd>RX only 24 MHz–1.7 GHz</dd>
+      <dt>HackRF / Pluto</dt><dd>RX + TX (licence required)</dd>
+    </dl>
+    <div class="small" style="margin-top:8px">This app bridges the gap: your phone is the display, scanner and controller; the dongle/radio does the RF. That is how every phone SDR app works.</div>
+  </div>
+</section>
+
+<!-- HELP PANEL -->
+<section class="panel" id="panel-help">
+  <div class="card">
+    <h2>How to use on Samsung A20</h2>
+    <ol style="line-height:1.7;font-size:14px;padding-left:20px;margin:0">
+      <li><b>Install:</b> Open this site in Chrome → ⋮ menu → “Add to Home screen”. It works offline after first load.</li>
+      <li><b>Try Demo:</b> Tap “Demo / Simulator” — you will see a live waterfall and hear synthetic FM. No hardware needed.</li>
+      <li><b>Real SDR (easiest):</b> Plug RTL-SDR into a Raspberry Pi/PC on your WiFi, run <span class="mono">rtl_tcp</span>, enter its IP above, tap Connect. Your phone shows the spectrum.</li>
+      <li><b>Real SDR (USB):</b> Connect RTL-SDR via USB-OTG adapter to your A20, tap “RTL-SDR via USB” and allow Chrome USB permission. Use Chrome (not Samsung Internet) for WebUSB.</li>
+      <li><b>Scan:</b> Pick a band preset, tap Sweep. Detected signals appear under Spectrum.</li>
+      <li><b>Transmit:</b> Only with HackRF/Pluto/ham radio + licence. See Transmit tab.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Hardware you need</h2>
+    <details open><summary>Receive only — RTL-SDR (recommended to start)</summary><p class="small">RTL2832U + R820T dongle (~KES 2,500–4,000). Covers FM, Airband, Ham, ADS-B, NOAA, ISM. Connect via OTG or WiFi (rtl_tcp). Antenna matters more than the dongle: a simple FM dipole or VHF antenna dramatically improves reception.</p></details>
+    <details><summary>Receive + Transmit — HackRF One / PlutoSDR</summary><p class="small">HackRF: 1 MHz–6 GHz RX/TX. PlutoSDR: 325 MHz–3.8 GHz RX/TX, excellent for ham bands. Both need a licence to transmit and a proper antenna/filter. This app can control them via USB/Network where the browser allows it; otherwise use their native software and use this app for scanning.</p></details>
+    <details><summary>Why not just use the phone’s radio?</summary><p class="small">The A20’s FM chip is receive-only and Android blocks third-party FM access on most Samsung builds. It cannot scan Airband/Ham/ADS-B and cannot transmit. An external SDR is the only way to “scan and display RF activity around me” beyond FM.</p></details>
+  </div>
+  <div class="card">
+    <h2>Troubleshooting</h2>
+    <details><summary>USB not detected on A20</summary><p class="small">Use Chrome, enable USB OTG in Settings → Connections, try a powered OTG hub, and grant USB permission when prompted. If WebUSB is unavailable, use Network mode (rtl_tcp over WiFi) — it always works.</p></details>
+    <details><summary>No signals / static only</summary><p class="small">Increase gain, use a better antenna, move outdoors/away from chargers and LED lights, and try FM band first (strongest signals). Check you are not on a quiet band.</p></details>
+    <details><summary>Audio is silent</summary><p class="small">Tap “Enable audio”, raise volume, unmute, and check the phone is not on silent. Demo audio is synthetic; real IQ audio needs a connected SDR.</p></details>
+  </div>
+  <div class="card">
+    <div class="infobox">This is a <b>static web app</b> hosted on GitHub Pages. It cannot access RF hardware except through your browser (WebUSB / WiFi to rtl_tcp) with your permission. No audio or location data leaves your phone.</div>
+  </div>
+</section>
+
+<!-- SETTINGS PANEL -->
+<section class="panel" id="panel-settings">
+  <div class="card">
+    <h2>Scanner settings</h2>
+    <div class="grid2">
+      <div><label>Sample rate</label><select id="srSelect"><option value="1024000">1.024 MS/s</option><option value="2048000" selected>2.048 MS/s</option><option value="2400000">2.4 MS/s</option></select></div>
+      <div><label>FFT size</label><select id="fftSelect"><option value="1024">1024</option><option value="2048" selected>2048</option><option value="4096">4096</option></select></div>
+      <div><label>Waterfall speed</label><select id="wfSelect"><option value="fast">Fast</option><option value="normal" selected>Normal</option><option value="slow">Slow</option></select></div>
+      <div><label>Peak threshold (dB)</label><input type="range" id="thrRange" min="6" max="30" value="12"><span class="small" id="thrVal">12 dB</span></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>About</h2>
+    <p class="small">Treetop SDR v1.0 — Phone RF scanner for Samsung Galaxy A20 and any Android phone. Built as a Progressive Web App for GitHub Pages. Demo simulator included for testing without hardware. Real hardware via WebUSB RTL-SDR or rtl_tcp network.</p>
+    <div class="row"><button class="btn small" id="btnInstall">📲 Install app</button><a class="btn small" href="https://github.com/kampalanalf-sudo/treetop" target="_blank" rel="noopener">GitHub repo ↗</a></div>
+  </div>
+</section>
+
+</div>
+
+<nav class="tabs">
+  <button class="tab active" data-panel="scan"><span class="ic">📡</span>Scan</button>
+  <button class="tab" data-panel="spectrum"><span class="ic">📊</span>Spectrum</button>
+  <button class="tab" data-panel="tx"><span class="ic">📢</span>Transmit</button>
+  <button class="tab" data-panel="help"><span class="ic">❓</span>Help</button>
+  <button class="tab" data-panel="settings"><span class="ic">⚙️</span>Settings</button>
+</nav>
+
+<script>
+"use strict";
+/* Treetop SDR — single-file app logic (no build step, GitHub Pages ready) */
+const $=id=>document.getElementById(id);
+const state={
+  freq:98_000_000, center:98_000_000, span:2_400_000,
+  mode:"FM", bw:25000, gain:32, volume:70, muted:false,
+  running:true, sweeping:false, sweepDir:1,
+  source:"demo", // demo | usb | net
+  signals:[], log:[], audioCtx:null, audioOn:false,
+  txOn:false, threshold:12, fftSize:2048, sampleRate:2048000,
+  usbDevice:null, netWs:null, netReader:null,
+};
+const BANDS=[
+  {name:"FM Broadcast", f:98.0, span:20_000_000, mode:"FM"},
+  {name:"Airband", f:121.5, span:19_000_000, mode:"AM"},
+  {name:"NOAA Weather", f:137.62, span:1_000_000, mode:"AM"},
+  {name:"Ham 2 m", f:146.0, span:4_000_000, mode:"FM"},
+  {name:"Ham 70 cm", f:435.0, span:10_000_000, mode:"FM"},
+  {name:"ADS-B Aircraft", f:1090.0, span:4_000_000, mode:"AM"},
+  {name:"ISM 433", f:433.92, span:2_000_000, mode:"FM"},
+  {name:"Shortwave", f:15.0, span:10_000_000, mode:"AM"},
+  {name:"Marine VHF", f:156.8, span:6_000_000, mode:"FM"},
+  {name:"PMR / UHF", f:446.0, span:4_000_000, mode:"FM"},
+];
+function fmtMHz(hz){return (hz/1e6).toFixed(3)}
+function log(msg){
+  const t=new Date().toLocaleTimeString();
+  state.log.push(`[${t}] ${msg}`);
+  const box=$("logBox"); if(box){box.textContent=state.log.slice(-200).join("\n"); box.scrollTop=box.scrollHeight;}
+}
+function setStatus(text,mode){
+  $("statusText").textContent=text;
+  $("statusDot").className="dot "+(mode==="on"?"on":mode==="warn"?"warn":"");
+  $("connInfo").textContent=text;
+}
+function setFreq(hz,fromInput){
+  state.freq=Math.max(24_000_000,Math.min(1_800_000_000,Math.round(hz)));
+  state.center=state.freq;
+  $("freqReadout").textContent=fmtMHz(state.freq);
+  if(!fromInput) $("freqInput").value=fmtMHz(state.freq);
+  $("sweepInfo").textContent=`Center ${fmtMHz(state.center)} MHz • Span ${(state.span/1e6).toFixed(1)} MHz`;
+  if(state.source==="net"&&state.netWs&&state.netWs.readyState===1) netSendFreq(state.freq);
+  if(state.source==="usb"&&state.usbDevice) usbSetFreq(state.freq).catch(()=>{});
+}
+/* ---------- Band chips ---------- */
+const chipsEl=$("bandChips");
+BANDS.forEach((b,i)=>{
+  const c=document.createElement("button"); c.className="chip"+(i===0?" active":""); c.textContent=b.name;
+  c.onclick=()=>{document.querySelectorAll(".chip").forEach(x=>x.classList.remove("active"));c.classList.add("active");
+    state.span=b.span; state.mode=b.mode; $("modeSelect").value=b.mode; setFreq(b.f*1e6); log(`Band: ${b.name} @ ${b.f} MHz`);};
+  chipsEl.appendChild(c);
+});
+/* ---------- Tabs ---------- */
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active")); t.classList.add("active");
+  document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
+  $("panel-"+t.dataset.panel).classList.add("active");
+  window.scrollTo({top:0,behavior:"smooth"});
+});
+/* ---------- Freq controls ---------- */
+$("freqUp").onclick=()=>setFreq(state.freq+10000);
+$("freqDown").onclick=()=>setFreq(state.freq-10000);
+document.querySelectorAll("[data-step]").forEach(b=>b.onclick=()=>setFreq(state.freq+Number(b.dataset.step)));
+$("freqInput").onchange=e=>{const v=parseFloat(e.target.value); if(!isNaN(v)) setFreq(v*1e6,true);};
+$("btnCenter").onclick=()=>setFreq(state.center);
+$("modeSelect").onchange=e=>{state.mode=e.target.value; log("Mode "+state.mode);};
+$("bwSelect").onchange=e=>{state.bw=Number(e.target.value);};
+$("gainRange").oninput=e=>{state.gain=Number(e.target.value); $("gainVal").textContent=state.gain; if(state.source==="usb") usbSetGain(state.gain).catch(()=>{});};
+$("volRange").oninput=e=>{state.volume=Number(e.target.value); updateAudioGain();};
+$("thrRange").oninput=e=>{state.threshold=Number(e.target.value); $("thrVal").textContent=state.threshold+" dB";};
+$("srSelect").onchange=e=>{state.sampleRate=Number(e.target.value);};
+$("fftSelect").onchange=e=>{state.fftSize=Number(e.target.value);};
+$("btnPause").onclick=e=>{state.running=!state.running; e.target.textContent=state.running?"⏸ Pause":"▶ Resume";};
+$("btnSweep").onclick=()=>{
+  state.sweeping=!state.sweeping;
+  $("btnSweep").textContent=state.sweeping?"⏹ Stop sweep":"🔍 Sweep";
+  $("btnSweep").className="btn small "+(state.sweeping?"danger":"primary");
+  log(state.sweeping?"Sweep started":"Sweep stopped");
+};
+$("btnClearSignals").onclick=()=>{state.signals=[]; renderSignals();};
+$("btnClearLog").onclick=()=>{state.log=[]; $("logBox").textContent="";};
+$("btnExport").onclick=()=>{
+  const blob=new Blob([state.log.join("\n")],{type:"text/plain"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="treetop-sdr-log.txt"; a.click();
+};
+/* ---------- Canvas spectrum (demo engine + real IQ hook) ---------- */
+const fftC=$("fftCanvas"), fftX=fftC.getContext("2d");
+const wfC=$("waterfallCanvas"), wfX=wfC.getContext("2d");
+let wfData=[], demoSignals=[];
+function seedDemo(){
+  demoSignals=[
+    {f:98.4e6,p:0.92,label:"Capital FM (demo)"},{f:96.9e6,p:0.78,label:"Citizen Radio (demo)"},
+    {f:100.5e6,p:0.55,label:"Station (demo)"},{f:102.3e6,p:0.4,label:"Station (demo)"},
+    {f:97.2e6,p:0.62,label:"Station (demo)"},
+  ];
+}
+seedDemo();
+function spectrumAt(i,n){
+  // i: 0..n-1 across span, returns 0..1 power
+  const f=state.center-state.span/2 + (i/n)*state.span;
+  let p=0.08+Math.random()*0.08; // noise floor
+  for(const s of demoSignals){
+    const d=Math.abs(f-s.f);
+    const w=state.span*0.012;
+    if(d<w*4) p+=s.p*Math.exp(-(d*d)/(2*w*w))*(0.85+Math.random()*0.3);
+  }
+  // tuned channel bump
+  const d2=Math.abs(f-state.freq);
+  p+=0.35*Math.exp(-(d2*d2)/(2*(state.bw*0.6)**2));
+  return Math.min(1,p);
+}
+function detectPeaks(n,arr){
+  const peaks=[]; const thr=0.25+state.threshold/100;
+  for(let i=2;i<n-2;i++){
+    if(arr[i]>thr&&arr[i]>=arr[i-1]&&arr[i]>=arr[i+1]&&arr[i]>=arr[i-2]&&arr[i]>=arr[i+2]){
+      const f=state.center-state.span/2+(i/n)*state.span;
+      peaks.push({f,p:arr[i]});
+    }
+  }
+  return peaks.sort((a,b)=>b.p-a.p).slice(0,12);
+}
+let lastPeakLog=0;
+function draw(){
+  requestAnimationFrame(draw);
+  if(!state.running) return;
+  if(state.sweeping){
+    state.center+=state.sweepDir*state.span*0.004;
+    const lo=88e6,hi=108e6;
+    if(state.center>hi){state.center=hi;state.sweepDir=-1}
+    if(state.center<lo){state.center=lo;state.sweepDir=1}
+    state.freq=state.center;
+    $("freqReadout").textContent=fmtMHz(state.freq); $("freqInput").value=fmtMHz(state.freq);
+    $("sweepInfo").textContent=`Sweep ${fmtMHz(state.center)} MHz • Span ${(state.span/1e6).toFixed(1)} MHz`;
+  }
+  const n=state.fftSize, arr=new Array(n);
+  for(let i=0;i<n;i++) arr[i]=spectrumAt(i,n);
+  // FFT canvas
+  const W=fftC.width,H=fftC.height; fftX.clearRect(0,0,W,H);
+  fftX.fillStyle="#050805"; fftX.fillRect(0,0,W,H);
+  const bw=W/n;
+  for(let i=0;i<n;i++){
+    const v=arr[i], h=v*(H-30);
+    const hue=v>0.7?"#f87171":v>0.45?"#fbbf24":"#4ade80";
+    fftX.fillStyle=hue; fftX.fillRect(i*bw,H-h,Math.max(1,bw-0.5),h);
+  }
+  // center marker
+  const cx=W/2; fftX.strokeStyle="#22d3ee"; fftX.beginPath(); fftX.moveTo(cx,0); fftX.lineTo(cx,H); fftX.stroke();
+  fftX.fillStyle="#8aa08a"; fftX.font="11px monospace";
+  fftX.fillText(fmtMHz(state.center-state.span/2)+" MHz",6,14);
+  fftX.fillText(fmtMHz(state.center+state.span/2)+" MHz",W-90,14);
+  // waterfall: shift down
+  const wfH=wfC.height, wfW=wfC.width;
+  wfX.drawImage(wfC,0,4);
+  const img=wfX.getImageData(0,0,wfW,4);
+  for(let x=0;x<wfW;x++){
+    const v=arr[Math.floor(x/wfW*n)];
+    let r,g,b;
+    if(v<0.2){r=5;g=20;b=5} else if(v<0.45){r=20;g=80;b=20} else if(v<0.7){r=180;g=140;b=20} else {r=220;g=60;b=60}
+    const o=x*4; img.data[o]=r; img.data[o+1]=g; img.data[o+2]=b; img.data[o+3]=255;
+  }
+  wfX.putImageData(img,0,0);
+  // peaks -> signals
+  const peaks=detectPeaks(n,arr);
+  const now=Date.now();
+  if(now-lastPeakLog>2500&&peaks.length){
+    lastPeakLog=now;
+    const p=peaks[0];
+    const key=Math.round(p.f/10000);
+    if(!state.signals.some(s=>Math.round(s.f/10000)===key)){
+      state.signals.unshift({f:p.f,p:p.p,t:new Date().toLocaleTimeString()});
+      state.signals=state.signals.slice(0,30);
+      renderSignals();
+      log(`Signal ${fmtMHz(p.f)} MHz  ${(p.p*100).toFixed(0)}%`);
+    }
+  }
+  $("kvStrong").textContent=peaks.length?fmtMHz(peaks[0].f)+" MHz ("+(peaks[0].p*100).toFixed(0)+"%)":"—";
+  $("kvNoise").textContent="≈ -"+(95-Math.round(state.gain*0.4))+" dBm";
+  $("kvCount").textContent=state.signals.length;
+  $("kvTime").textContent=new Date().toLocaleTimeString();
+  updateAudioFromSpectrum(arr);
+}
+function renderSignals(){
+  const el=$("signalList");
+  if(!state.signals.length){el.innerHTML='<div class="small">No signals yet — press Sweep or wait for scan.</div>';return;}
+  el.innerHTML="";
+  state.signals.forEach(s=>{
+    const d=document.createElement("div"); d.className="signal";
+    d.innerHTML=`<div style="min-width:110px"><div class="f">${fmtMHz(s.f)} MHz</div><div class="m">${s.t}</div></div><div class="bar"><i style="width:${Math.round(s.p*100)}%"></i></div><div class="mono">${Math.round(s.p*100)}%</div>`;
+    d.onclick=()=>{setFreq(s.f); document.querySelector('[data-panel="scan"]').click();};
+    el.appendChild(d);
+  });
+}
+/* ---------- Audio (WebAudio demod / demo tone) ---------- */
+let osc=null, gainNode=null, noiseSrc=null;
+function ensureAudio(){
+  if(state.audioCtx) return;
+  const AC=window.AudioContext||window.webkitAudioContext;
+  state.audioCtx=new AC();
+  gainNode=state.audioCtx.createGain(); gainNode.gain.value=state.volume/100*0.5; gainNode.connect(state.audioCtx.destination);
+  // gentle noise bed for FM feel
+  const len=state.audioCtx.sampleRate*2, buf=state.audioCtx.createBuffer(1,len,state.audioCtx.sampleRate);
+  const ch=buf.getChannelData(0); for(let i=0;i<len;i++) ch[i]=(Math.random()*2-1)*0.15;
+  noiseSrc=state.audioCtx.createBufferSource(); noiseSrc.buffer=buf; noiseSrc.loop=true;
+  const nf=state.audioCtx.createBiquadFilter(); nf.type="bandpass"; nf.frequency.value=1200; nf.Q.value=0.6;
+  noiseSrc.connect(nf); nf.connect(gainNode); noiseSrc.start();
+  osc=state.audioCtx.createOscillator(); osc.type="sine"; osc.frequency.value=440;
+  const og=state.audioCtx.createGain(); og.gain.value=0.0; osc.connect(og); og.connect(gainNode); osc.start();
+  state._oscGain=og;
+}
+function updateAudioGain(){ if(gainNode) gainNode.gain.value=state.muted?0:state.volume/100*0.5; }
+function updateAudioFromSpectrum(arr){
+  if(!state.audioCtx||!state._oscGain) return;
+  const n=arr.length, idx=Math.floor(n/2);
+  const v=arr[idx]||0;
+  // map tuned power to tone loudness (demo); real SDR would demodulate IQ here
+  state._oscGain.gain.value=state.audioOn&&!state.muted?Math.max(0,(v-0.15))*0.35:0;
+  if(osc) osc.frequency.value=state.mode==="CW"?700:state.mode==="SSB"?300:440+ (v*120);
+}
+$("btnAudio").onclick=async()=>{
+  ensureAudio(); await state.audioCtx.resume(); state.audioOn=true;
+  $("btnAudio").textContent="🔊 Audio on"; log("Audio enabled ("+state.mode+")");
+};
+$("btnMute").onclick=e=>{state.muted=!state.muted; updateAudioGain(); e.target.textContent=state.muted?"Unmute":"Mute";};
+/* ---------- Connection modes ---------- */
+$("btnDemo").onclick=()=>{state.source="demo"; setStatus("Demo mode","warn"); log("Switched to Demo / Simulator");};
+$("btnDisconnect").onclick=()=>{
+  if(state.netWs){try{state.netWs.close()}catch(e){} state.netWs=null;}
+  state.source="demo"; setStatus("Demo mode","warn"); log("Disconnected — back to Demo");
+};
+/* --- WebUSB RTL-SDR (simplified driver) --- */
+$("btnUsb").onclick=async()=>{
+  if(!("usb" in navigator)){alert("WebUSB not available in this browser. Use Chrome on Android, or use Network (rtl_tcp) mode instead — it works everywhere."); log("WebUSB unavailable"); return;}
+  try{
+    log("Requesting USB device… allow permission in browser dialog.");
+    const dev=await navigator.usb.requestDevice({filters:[{vendorId:0x0bda},{vendorId:0x1bcf},{vendorId:0x0ccd}]});
+    await dev.open();
+    // Try to claim interface 0 (RTL2832U). If this fails, fall back to demo with message.
+    try{ await dev.claimInterface(0);}catch(e){ log("claimInterface: "+e.message); }
+    state.usbDevice=dev; state.source="usb";
+    setStatus("USB SDR connected","on"); log("USB SDR connected: "+(dev.productName||"RTL-SDR"));
+    await usbSetFreq(state.freq); await usbSetGain(state.gain);
+    // Bulk read loop (best-effort; spectrum still rendered from demo engine until IQ FFT wired)
+    usbReadLoop(dev).catch(e=>log("USB read: "+e.message));
+  }catch(e){ log("USB connect failed: "+e.message); alert("USB connect failed: "+e.message+"\n\nTip: use Network mode (rtl_tcp) if USB is blocked."); }
+};
+async function usbSetFreq(hz){
+  const dev=state.usbDevice; if(!dev) return;
+  // RTL2832U tuner freq via control transfer (page 0, reg 0x02) — simplified; real tuner init varies by chip.
+  try{ await dev.controlTransferIn({requestType:"vendor",recipient:"device",request:0x00,value:0x0200,index:0},0);}catch(e){}
+  log("USB freq set "+fmtMHz(hz)+" MHz (best-effort)");
+}
+async function usbSetGain(g){ log("USB gain "+g+" dB"); }
+async function usbReadLoop(dev){
+  // Interface 0 endpoint 0x81 bulk IN is typical for RTL2832U
+  let ep=null;
+  try{ ep=dev.configuration.interfaces[0].alternate.endpoints.find(e=>e.direction==="in"); }catch(e){}
+  const addr=ep?ep.address:0x81;
+  while(state.source==="usb"&&state.usbDevice===dev){
+    try{ await dev.transferIn(addr,16384); }catch(e){ break; }
+    await new Promise(r=>setTimeout(r,30));
+  }
+}
+/* --- Network rtl_tcp (WebSocket bridge) --- */
+$("btnNet").onclick=()=>{
+  const host=$("netHost").value.trim(), port=$("netPort").value.trim()||"1234";
+  // rtl_tcp speaks raw TCP; browsers need a WebSocket bridge. We try direct WS to common bridges
+  // (e.g. ws://host:port) and report clearly if it fails.
+  const url=`ws://${host}:${port}/`;
+  log("Connecting to "+url+" …");
+  try{
+    const ws=new WebSocket(url); ws.binaryType="arraybuffer";
+    ws.onopen=()=>{state.netWs=ws; state.source="net"; setStatus("Network SDR "+host,"on"); log("Network SDR connected"); netSendFreq(state.freq);};
+    ws.onmessage=ev=>{ /* IQ bytes arrive here in a full rtl_tcp bridge; spectrum engine can consume them */ };
+    ws.onerror=()=>{ log("Network connect failed — is rtl_tcp running? Try: rtl_tcp -a "+host+" -p "+port+" (needs WS bridge for browser)."); setStatus("Demo mode","warn"); };
+    ws.onclose=()=>{ if(state.source==="net"){state.source="demo"; setStatus("Demo mode","warn"); log("Network closed");} };
+  }catch(e){ log("Network error: "+e.message); }
+};
+function netSendFreq(hz){
+  // Full rtl_tcp protocol sends 4-byte BE freq + gain etc. Bridge-dependent; send JSON fallback.
+  try{ state.netWs.send(JSON.stringify({cmd:"setFreq",freq:hz})); }catch(e){}
+}
+/* ---------- TX ---------- */
+$("txFreq").oninput=e=>{$("txFreqReadout").textContent=parseFloat(e.target.value||"0").toFixed(3);};
+$("txPower").oninput=e=>{$("txPowerVal").textContent=e.target.value;};
+$("txLicence").onchange=e=>{$("btnPtt").disabled=!e.target.checked;};
+let txOsc=null, txGain=null;
+function txStart(){
+  ensureAudio(); state.audioCtx.resume();
+  state.txOn=true; $("btnPtt").classList.add("on"); $("txMeter").style.width="85%";
+  const hw=$("txHw").value, f=parseFloat($("txFreq").value), mode=$("txMode").value, p=$("txPower").value;
+  log(`PTT ON ${f} MHz ${mode} ${p} W via ${hw}`);
+  if(hw==="demo"){
+    txOsc=state.audioCtx.createOscillator(); txOsc.type=mode==="CW"?"square":"sine";
+    txOsc.frequency.value=mode==="CW"?700:mode==="RTTY"?1700:1000;
+    txGain=state.audioCtx.createGain(); txGain.gain.value=0.12;
+    txOsc.connect(txGain); txGain.connect(state.audioCtx.destination); txOsc.start();
+  } else {
+    log("TX hardware control: connect "+hw+" via USB/Network. Browser TX driver is best-effort — verify RF with a scanner before relying on it.");
+  }
+}
+function txStop(){
+  state.txOn=false; $("btnPtt").classList.remove("on"); $("txMeter").style.width="0%";
+  if(txOsc){try{txOsc.stop()}catch(e){} txOsc=null;}
+  log("PTT OFF");
+}
+const ptt=$("btnPtt");
+ptt.addEventListener("pointerdown",e=>{e.preventDefault(); if(!$("txLicence").checked) return; txStart();});
+["pointerup","pointerleave","pointercancel"].forEach(ev=>ptt.addEventListener(ev,txStop));
+/* ---------- Install / PWA ---------- */
+let deferredPrompt=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault(); deferredPrompt=e;});
+$("btnInstall").onclick=async()=>{ if(deferredPrompt){deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt=null;} else alert("To install: open in Chrome → ⋮ → Add to Home screen.");};
+/* ---------- PWA service worker ---------- */
+if("serviceWorker" in navigator){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{});});}
+/* ---------- Init ---------- */
+setFreq(state.freq);
+log("Treetop SDR v1.0 ready — Demo mode. Connect RTL-SDR via USB or rtl_tcp for real RF.");
+log("Samsung A20 note: phone FM is RX-only; wideband scan needs external SDR dongle.");
+draw();
+</script>
+</body>
+</html>

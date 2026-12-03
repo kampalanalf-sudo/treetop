@@ -1,0 +1,14 @@
+{
+  "name": "Treetop SDR — Phone RF Scanner",
+  "short_name": "Treetop SDR",
+  "description": "Scan FM, Airband, Ham and wideband RF on your phone with RTL-SDR. Live spectrum waterfall.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0f0a",
+  "theme_color": "#0a0f0a",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
